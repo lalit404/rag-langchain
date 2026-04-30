@@ -6,8 +6,9 @@ from langchain_groq import ChatGroq
 import os
 from langchain_core.prompts import PromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from langchain_core.runnables import RunnablePassthrough, RunnableLambda
+from langchain_core.runnables import RunnableLambda
 from langchain_community.vectorstores.utils import filter_complex_metadata
+import json
 
 def load_document(file_path):
     loader = DoclingLoader(file_path=file_path)
@@ -25,9 +26,9 @@ def chunk_documents(documents):
 embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
 
 def create_vectorstore(chunks):
-    filtered_chunks = filter_complex_metadata(chunks)  # add this
+    filtered_chunks = filter_complex_metadata(chunks)  
     vectorstore = Chroma.from_documents(
-        documents=filtered_chunks,  # use filtered_chunks, not chunks
+        documents=filtered_chunks,  
         embedding=embeddings,
         persist_directory="./chroma_db"
     )
@@ -46,10 +47,26 @@ def generate_questions(retriever, topic, n_questions):
     prompt = PromptTemplate.from_template(
         """Generate {n_questions} MCQ questions from the context below.
 
-Context: {context}
-Topic: {topic}
+    Context: {context}
+    Topic: {topic}
 
-Return questions in numbered list format with 4 options and correct answer."""
+    Return ONLY a valid JSON array. No explanation. No markdown.
+
+    Format:
+    [
+    {{
+        "level": "EASY or MEDIUM or HARD",
+        "subject": "<subject name>",
+        "topic": "<topic name>",
+        "main_language": "English or Hindi",
+        "main": {{
+        "title": "<question text>",
+        "options": ["option1", "option2", "option3", "option4"],
+        "answer": "<exact matching option>",
+        "description": "<1-2 line explanation>"
+        }}
+    }}
+    ]"""
     )
 
     def format_docs(docs):
@@ -64,6 +81,7 @@ Return questions in numbered list format with 4 options and correct answer."""
         | prompt
         | llm
         | StrOutputParser()
+        | RunnableLambda(lambda x: json.loads(x)) 
     )
 
     return chain.invoke({"topic": topic, "n_questions": n_questions})
