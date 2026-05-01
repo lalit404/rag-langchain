@@ -13,6 +13,7 @@ import json
 def load_document(file_path):
     loader = DoclingLoader(file_path=file_path)
     documents = loader.load()
+    print(f"haha {documents}")
     return documents
 
 def chunk_documents(documents):
@@ -33,7 +34,7 @@ def create_vectorstore(chunks):
         persist_directory="./chroma_db"
     )
     return vectorstore
-
+ 
 llm = ChatGroq(
     model="llama-3.3-70b-versatile",
     api_key=os.getenv("GROQ_API_KEY")
@@ -51,7 +52,6 @@ def generate_questions(retriever, topic, n_questions):
     Topic: {topic}
 
     Return ONLY a valid JSON array. No explanation. No markdown.
-
     Format:
     [
     {{
